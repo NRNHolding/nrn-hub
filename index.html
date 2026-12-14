@@ -113,7 +113,23 @@
     </div>
   </div>
 
-  <footer>NRN Management Hub · diperbarui 25 Jun 2026</footer>
+  <footer>NRN Management Hub · <span id="fUbah">diperbarui 14 Des 2026</span></footer>
 </div>
+
+<script>
+// Tanggalnya diambil dari header Last-Modified yang dikirim GitHub Pages,
+// bukan ditulis tangan. Yang ditulis tangan selalu basi diam-diam — yang
+// sebelumnya tertinggal hampir enam bulan tanpa ada yang sadar.
+// Catatan: kalau header itu sampai hilang, peramban mengisi lastModified
+// dengan waktu sekarang, jadi hasilnya akan selalu "hari ini". Tulisan di
+// HTML di atas tetap jadi cadangan kalau skrip ini tidak jalan.
+(function(){
+  var BL = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+  var el = document.getElementById('fUbah');
+  var t  = new Date(document.lastModified);
+  if(!el || isNaN(t.getTime())) return;
+  el.textContent = 'diperbarui ' + t.getDate() + ' ' + BL[t.getMonth()] + ' ' + t.getFullYear();
+})();
+</script>
 </body>
 </html>
