@@ -57,6 +57,20 @@
   .gpesan{margin-top:16px;font-size:.81rem;line-height:1.5;display:none}
   .gpesan.salah{color:#ff8b7a;display:block}
   .gpesan.tunggu{color:var(--muted);display:block}
+  .gatau{display:flex;align-items:center;gap:10px;margin:20px 0 15px;
+         color:var(--muted);font-size:.72rem}
+  .gatau::before,.gatau::after{content:'';flex:1;height:1px;background:var(--border)}
+  .gform{display:flex;flex-direction:column;gap:9px;text-align:left}
+  /* 16px bukan selera: di bawah itu iOS memperbesar halaman sendiri
+     begitu kolomnya disentuh, dan gerbangnya meloncat. */
+  .gform input{width:100%;box-sizing:border-box;font-size:16px;padding:11px 13px;
+    background:var(--bg);border:1px solid var(--border);border-radius:10px;
+    color:var(--text);font-family:inherit}
+  .gform input:focus{outline:none;border-color:var(--accent)}
+  .gform button{min-height:44px;margin-top:3px;font-size:.88rem;font-weight:600;
+    cursor:pointer;background:var(--accent);color:#fff;border:0;border-radius:999px;
+    font-family:inherit}
+  .gform button:disabled{opacity:.5;cursor:default}
   .gkaki{margin-top:22px;font-size:.72rem;color:var(--muted)}
   .gkaki a{color:var(--muted);text-decoration:none;margin:0 5px}
   .gkaki a:hover{color:var(--accent);text-decoration:underline}
@@ -88,6 +102,14 @@
     <p class="sub">Masuk dengan akun Google kamu. Hanya akun yang sudah terdaftar
       yang bisa membuka, dan kamu langsung dibawa ke bagianmu sendiri.</p>
     <div class="gwrapbtn"><div id="gbtn"></div></div>
+    <div class="gatau">atau</div>
+    <form class="gform" id="gform" autocomplete="on">
+      <input id="gusn" name="username" type="text" placeholder="Username"
+             autocomplete="username" autocapitalize="none" spellcheck="false" required>
+      <input id="gsandi" name="password" type="password" placeholder="Password"
+             autocomplete="current-password" required>
+      <button type="submit" id="gkirim">Masuk</button>
+    </form>
     <p class="gpesan" id="gpesan"></p>
     <p class="gkaki">
       <a href="./privasi.html">Kebijakan Privasi</a>·<a href="./syarat.html">Syarat Layanan</a>
@@ -224,18 +246,48 @@
     // dan Apps Script tidak melayani preflight - permintaannya akan gagal.
     fetch(AS_URL, { method:'POST', body: JSON.stringify({ type:'masuk', cred:res.credential }) })
       .then(function(r){ return r.json(); })
-      .then(function(j){
-        if(!j || !j.success){ pesan((j && j.error) || 'Akses ditolak.', 'salah'); return; }
-        var s = { t:j.sesi, nama:j.nama, jabatan:j.jabatan, peran:j.peran,
-                  brand:j.brand, hub:j.hub,
-                  x: Date.now() + (Number(j.berlaku || 12) * 3600 * 1000) };
-        try{ localStorage.setItem(KUNCI, JSON.stringify(s)); }catch(_){}
-        lanjut(s);
-      })
-      .catch(function(){
-        pesan('Tidak bisa menghubungi server. Cek koneksi, lalu coba lagi.', 'salah');
-      });
+      .then(terima)
+      .catch(gagalJaringan);
   }
+
+  // Dipakai KEDUA cara masuk. Google dan username menerima bentuk
+  // jawaban yang sama persis dari server, jadi tidak ada alasan
+  // menuliskannya dua kali - dan tidak ada celah untuk menyimpang.
+  function terima(j){
+    if(!j || !j.success){ pesan((j && j.error) || 'Akses ditolak.', 'salah'); return false; }
+    var s = { t:j.sesi, nama:j.nama, jabatan:j.jabatan, peran:j.peran,
+              brand:j.brand, hub:j.hub,
+              x: Date.now() + (Number(j.berlaku || 12) * 3600 * 1000) };
+    try{ localStorage.setItem(KUNCI, JSON.stringify(s)); }catch(_){}
+    lanjut(s);
+    return true;
+  }
+
+  function gagalJaringan(){
+    pesan('Tidak bisa menghubungi server. Cek koneksi, lalu coba lagi.', 'salah');
+  }
+
+  // ── Cara masuk kedua: username + password ──────────────────────
+  var fKirim = document.getElementById('gkirim');
+  document.getElementById('gform').addEventListener('submit', function(ev){
+    ev.preventDefault();
+    var usn   = document.getElementById('gusn').value.trim();
+    var sandi = document.getElementById('gsandi').value;
+    if(!usn || !sandi){ pesan('Username dan password harus diisi.', 'salah'); return; }
+
+    fKirim.disabled = true;
+    pesan('Memeriksa akses…', 'tunggu');
+    fetch(AS_URL, { method:'POST',
+        body: JSON.stringify({ type:'masukSandi', usn:usn, sandi:sandi }) })
+      .then(function(r){ return r.json(); })
+      .then(function(j){
+        // Password dibuang dari layar begitu ditolak, supaya tidak
+        // tertinggal terbaca di perangkat bersama.
+        if(!terima(j)){ document.getElementById('gsandi').value = ''; }
+      })
+      .catch(gagalJaringan)
+      .then(function(){ fKirim.disabled = false; });
+  });
 
   document.getElementById('whoKeluar').addEventListener('click', function(){
     hapus();
