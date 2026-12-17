@@ -46,10 +46,59 @@
   footer{margin-top:34px;text-align:center;color:var(--muted);font-size:.75rem}
   footer a{color:var(--muted);text-decoration:none;margin:0 5px}
   footer a:hover{color:var(--accent);text-decoration:underline}
+
+  /* ── Gerbang login ──────────────────────────────────────────── */
+  #gate{position:fixed;inset:0;background:var(--bg);display:grid;place-items:center;padding:24px;z-index:50}
+  .gbox{width:100%;max-width:390px;background:var(--card);border:1px solid var(--border);
+        border-radius:var(--radius);padding:28px 24px;text-align:center}
+  .gbox h2{font-size:1.2rem;font-weight:700;letter-spacing:-.01em}
+  .gbox .sub{color:var(--muted);font-size:.83rem;margin-top:9px;line-height:1.55}
+  .gwrapbtn{margin-top:22px;display:flex;justify-content:center;min-height:44px}
+  .gpesan{margin-top:16px;font-size:.81rem;line-height:1.5;display:none}
+  .gpesan.salah{color:#ff8b7a;display:block}
+  .gpesan.tunggu{color:var(--muted);display:block}
+  .gkaki{margin-top:22px;font-size:.72rem;color:var(--muted)}
+  .gkaki a{color:var(--muted);text-decoration:none;margin:0 5px}
+  .gkaki a:hover{color:var(--accent);text-decoration:underline}
+  /* Katalog disembunyikan sampai terbukti berhak. Kalau skripnya gagal
+     jalan, yang tertinggal di layar adalah gerbangnya - terkunci, bukan
+     terbuka. Tautan privasi & syarat sengaja ikut di dalam gerbang,
+     karena Google mensyaratkan keduanya bisa dijangkau tanpa login. */
+  body.belum .wrap{display:none}
+  body.sudah #gate{display:none}
+  /* Baris identitas sesudah masuk */
+  .who{display:flex;align-items:center;gap:12px;justify-content:space-between;
+       background:var(--card);border:1px solid var(--border);border-radius:var(--radius);
+       padding:11px 15px;margin-bottom:20px}
+  .who .siapa{min-width:0;font-size:.85rem}
+  .who .siapa b{font-weight:600}
+  .who .siapa span{color:var(--muted);display:block;font-size:.76rem;margin-top:2px}
+  .keluar{background:none;border:1px solid var(--border);color:var(--muted);border-radius:9px;
+          padding:8px 13px;font-size:.78rem;cursor:pointer;flex:0 0 auto}
+  .keluar:hover{border-color:var(--accent);color:var(--text)}
+  @media (pointer: coarse){
+    .keluar{min-height:44px}
+  }
 </style>
 </head>
-<body>
+<body class="belum">
+<div id="gate">
+  <div class="gbox">
+    <h2>NRN Management Hub</h2>
+    <p class="sub">Masuk dengan akun Google kamu. Hanya akun yang sudah terdaftar
+      yang bisa membuka, dan kamu langsung dibawa ke bagianmu sendiri.</p>
+    <div class="gwrapbtn"><div id="gbtn"></div></div>
+    <p class="gpesan" id="gpesan"></p>
+    <p class="gkaki">
+      <a href="./privasi.html">Kebijakan Privasi</a>·<a href="./syarat.html">Syarat Layanan</a>
+    </p>
+  </div>
+</div>
 <div class="wrap">
+  <div class="who" id="who" hidden>
+    <span class="siapa"><b id="whoNama"></b><span id="whoKet"></span></span>
+    <button class="keluar" id="whoKeluar" type="button">Keluar</button>
+  </div>
   <header>
     <h1>NRN Management Hub</h1>
     <p>Pusat akses cepat. Tiap tim buka bagiannya masing-masing.</p>
@@ -103,5 +152,101 @@
   el.textContent = 'diperbarui ' + t.getDate() + ' ' + BL[t.getMonth()] + ' ' + t.getFullYear();
 })();
 </script>
+<script>
+// ══ Gerbang login Google ═══════════════════════════════════════════
+// Yang disimpan di peramban adalah TOKEN SESI, bukan password. Bedanya
+// penting: token mati sendiri setelah 12 jam, tanda tangannya diperiksa
+// di server, dan tidak bisa dikarang tanpa rahasia yang hanya ada di
+// Apps Script. Password bersama tidak punya satu pun sifat itu.
+//
+// Skrip ini ditaruh SEBELUM pemuat Google supaya gisSiap() sudah ada
+// ketika pemuat itu selesai dan memanggilnya.
+(function(){
+  'use strict';
+  var AS_URL    = 'https://script.google.com/macros/s/AKfycbyxK1M5xtaXSUO2_J5wbVPsc5QYsEIuIxrFCpFttce-KvSuTV7rkb9NSRxye5cIS2QX/exec';
+  var CLIENT_ID = '449280866844-gg7sgfq97n4j1h1c493i41a69iab3ocs.apps.googleusercontent.com';
+  var KUNCI     = 'nrnSesi';
+  var TUJUAN = {
+    dashboard:'https://nrnholding.github.io/nrn-dashboard/',
+    agenda   :'https://nrnholding.github.io/nrn-agenda/',
+    sales    :'https://nrnholding.github.io/nrn-sales/',
+    panduan  :'https://nrnholding.github.io/nrn-panduan/'
+  };
+  // ?katalog=1 menahan pelemparan otomatis, supaya orang yang punya hub
+  // tujuan tetap bisa melihat katalog lengkap kalau memang perlu.
+  var TAHAN = /(^|[?&])katalog=/.test(location.search);
+
+  var elPesan = document.getElementById('gpesan');
+  function pesan(teks, jenis){
+    elPesan.textContent = teks || '';
+    elPesan.className = 'gpesan' + (teks ? (' ' + jenis) : '');
+  }
+
+  function baca(){
+    try{
+      var s = JSON.parse(localStorage.getItem(KUNCI) || 'null');
+      if(!s || !s.t || !s.x || Number(s.x) < Date.now()) return null;
+      return s;
+    }catch(_){ return null; }
+  }
+  function hapus(){ try{ localStorage.removeItem(KUNCI); }catch(_){} }
+
+  function tampilkan(s){
+    document.body.className = 'sudah';
+    document.getElementById('whoNama').textContent = s.nama || s.peran || 'Masuk';
+    document.getElementById('whoKet').textContent =
+      [s.jabatan, s.brand].filter(Boolean).join(' · ') || s.peran || '';
+    document.getElementById('who').hidden = false;
+  }
+
+  function lanjut(s){
+    var url = TUJUAN[String(s.hub || '').trim().toLowerCase()];
+    if(url && !TAHAN){ location.replace(url); return; }
+    tampilkan(s);
+  }
+
+  window.gisSiap = function(){
+    if(baca()) return;            // sudah punya sesi: tombolnya tidak perlu
+    try{
+      google.accounts.id.initialize({ client_id: CLIENT_ID, callback: onKredensial });
+      google.accounts.id.renderButton(document.getElementById('gbtn'),
+        { theme:'outline', size:'large', text:'signin_with', shape:'pill', locale:'id' });
+    }catch(e){
+      pesan('Tombol Google gagal dimuat. Coba muat ulang halaman.', 'salah');
+    }
+  };
+
+  function onKredensial(res){
+    if(!res || !res.credential){ pesan('Login Google tidak lengkap.', 'salah'); return; }
+    pesan('Memeriksa akses…', 'tunggu');
+    // Tanpa header Content-Type: peramban mengirim text/plain, yang masuk
+    // "simple request" CORS. Menambah application/json memicu preflight,
+    // dan Apps Script tidak melayani preflight - permintaannya akan gagal.
+    fetch(AS_URL, { method:'POST', body: JSON.stringify({ type:'masuk', cred:res.credential }) })
+      .then(function(r){ return r.json(); })
+      .then(function(j){
+        if(!j || !j.success){ pesan((j && j.error) || 'Akses ditolak.', 'salah'); return; }
+        var s = { t:j.sesi, nama:j.nama, jabatan:j.jabatan, peran:j.peran,
+                  brand:j.brand, hub:j.hub,
+                  x: Date.now() + (Number(j.berlaku || 12) * 3600 * 1000) };
+        try{ localStorage.setItem(KUNCI, JSON.stringify(s)); }catch(_){}
+        lanjut(s);
+      })
+      .catch(function(){
+        pesan('Tidak bisa menghubungi server. Cek koneksi, lalu coba lagi.', 'salah');
+      });
+  }
+
+  document.getElementById('whoKeluar').addEventListener('click', function(){
+    hapus();
+    try{ google.accounts.id.disableAutoSelect(); }catch(_){}
+    location.href = location.pathname;   // buang ?katalog= supaya kembali ke gerbang bersih
+  });
+
+  var ada = baca();
+  if(ada) lanjut(ada);
+})();
+</script>
+<script src="https://accounts.google.com/gsi/client" async defer onload="gisSiap()"></script>
 </body>
 </html>
