@@ -43,6 +43,15 @@
   .meta{min-width:0;display:flex;flex-direction:column}
   .meta .name{font-weight:600;font-size:.92rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .meta .desc{color:var(--muted);font-size:.76rem;margin-top:1px}
+  /* Angka merah di kartu Admin. Dibaca dari localStorage yang ditulis app
+     Admin - bukan hasil panggilan server, jadi nilainya bisa ketinggalan.
+     Karena itu umurnya selalu ikut ditulis di title, dan lewat 24 jam
+     loncengnya tidak ditampilkan sama sekali daripada menyesatkan. */
+  .lonceng{
+    margin-left:auto;flex:0 0 auto;background:#b23b2e;color:#fff;
+    font-size:.72rem;font-weight:700;min-width:22px;height:22px;padding:0 7px;
+    border-radius:11px;display:grid;place-items:center;
+  }
   footer{margin-top:34px;text-align:center;color:var(--muted);font-size:.75rem}
   footer a{color:var(--muted);text-decoration:none;margin:0 5px}
   footer a:hover{color:var(--accent);text-decoration:underline}
@@ -131,7 +140,12 @@
     <div class="grid">
       <a class="card" href="https://nrnholding.github.io/nrn-dashboard/" target="_blank" rel="noopener">
         <span class="ico" style="background:#233a2c">📈</span>
-        <span class="meta"><span class="name">NRN Dashboard</span><span class="desc">Overview semua brand · perlu password</span></span>
+        <span class="meta"><span class="name">NRN Dashboard</span><span class="desc">Overview semua brand · angka &amp; uang</span></span>
+      </a>
+      <a class="card" href="https://nrnholding.github.io/nrn-admin/" target="_blank" rel="noopener">
+        <span class="ico" style="background:#0d3a3d">🛠️</span>
+        <span class="meta"><span class="name">NRN Admin</span><span class="desc">Controlling &amp; reminder agenda semua brand</span></span>
+        <span class="lonceng" id="lonceng" hidden></span>
       </a>
     </div>
   </div>
@@ -190,6 +204,7 @@
   var KUNCI     = 'nrnSesi';
   var TUJUAN = {
     dashboard:'https://nrnholding.github.io/nrn-dashboard/',
+    admin    :'https://nrnholding.github.io/nrn-admin/',
     brand    :'https://nrnholding.github.io/nrn-brand/',
     agenda   :'https://nrnholding.github.io/nrn-agenda/',
     sales    :'https://nrnholding.github.io/nrn-sales/',
@@ -295,6 +310,26 @@
     try{ google.accounts.id.disableAutoSelect(); }catch(_){}
     location.href = location.pathname;   // buang ?katalog= supaya kembali ke gerbang bersih
   });
+
+  /* Lonceng kartu Admin. Sengaja TIDAK memanggil server: muatan getAgendaHub
+     itu besar, dan halaman ini cuma pintu lewat. Angkanya ditulis app Admin
+     ke localStorage (satu origin), jadi ini "per terakhir kali kamu buka
+     Admin" - umurnya ditulis di title, dan lewat 24 jam tidak ditampilkan. */
+  (function(){
+    try{
+      var k = JSON.parse(localStorage.getItem('nrnAdminPerlu') || 'null');
+      if(!k || !k.n || !k.at) return;
+      var jam = (Date.now() - Number(k.at)) / 3600000;
+      if(!(jam >= 0 && jam < 24)) return;
+      var el = document.getElementById('lonceng');
+      if(!el) return;
+      el.textContent = k.n > 99 ? '99+' : k.n;
+      el.title = k.n + ' hal butuh tindakan, per ' +
+        new Date(Number(k.at)).toLocaleString('id-ID',
+          { day:'numeric', month:'short', hour:'2-digit', minute:'2-digit' });
+      el.hidden = false;
+    }catch(_){ }
+  })();
 
   var ada = baca();
   if(ada) lanjut(ada);
