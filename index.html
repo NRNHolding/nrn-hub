@@ -153,6 +153,10 @@
   <div class="section">
     <div class="section-title">👥 Brand Team — Tools &amp; Reports</div>
     <div class="grid">
+      <a class="card" href="https://nrnholding.github.io/nrn-brand/" target="_blank" rel="noopener">
+        <span class="ico" style="background:#1d6b5f">📊</span>
+        <span class="meta"><span class="name">Dashboard Direktur Brand</span><span class="desc">Rangkuman agenda &amp; sales satu brand</span></span>
+      </a>
       <a class="card" href="https://nrnholding.github.io/nrn-sales/" target="_blank" rel="noopener">
         <span class="ico" style="background:#22a06b">🧾</span>
         <span class="meta"><span class="name">Sales Pipeline</span><span class="desc">Catat inquiry, quotation &amp; order · login per brand</span></span>
@@ -202,13 +206,26 @@
   var AS_URL    = 'https://script.google.com/macros/s/AKfycbyxK1M5xtaXSUO2_J5wbVPsc5QYsEIuIxrFCpFttce-KvSuTV7rkb9NSRxye5cIS2QX/exec';
   var CLIENT_ID = '449280866844-gg7sgfq97n4j1h1c493i41a69iab3ocs.apps.googleusercontent.com';
   var KUNCI     = 'nrnSesi';
+  /* Kuncinya WAJIB sama persis dengan AKSES_HUB di Akses.gs — itu daftar
+     yang jadi dropdown kolom "Hub Tujuan" di sheet Akses, dan dropdownnya
+     ketat, jadi nilai di luar daftar itu tidak bisa diisi siapa pun.
+
+     Sempat melenceng (ketahuan 23 Des 2026): 'panduan' ada di sini tapi
+     tidak di dropdown, jadi entri mati yang tak mungkin terpilih; dan 'hub'
+     ada di dropdown tapi tidak di sini. Kalau menambah tujuan baru, ubah
+     DUA-DUANYA. */
   var TUJUAN = {
     dashboard:'https://nrnholding.github.io/nrn-dashboard/',
     admin    :'https://nrnholding.github.io/nrn-admin/',
     brand    :'https://nrnholding.github.io/nrn-brand/',
     agenda   :'https://nrnholding.github.io/nrn-agenda/',
     sales    :'https://nrnholding.github.io/nrn-sales/',
-    panduan  :'https://nrnholding.github.io/nrn-panduan/'
+    panduan  :'https://nrnholding.github.io/nrn-panduan/',
+    /* 'hub' = tetap di sini, lihat katalog lengkap. Nilainya SENGAJA kosong,
+       bukan terlupa: diisi URL hub, halaman ini akan melempar ke dirinya
+       sendiri tanpa henti. lanjut() juga berjaga, tapi kosong di sini yang
+       menyatakan maksudnya. */
+    hub      :''
   };
   // ?katalog=1 menahan pelemparan otomatis, supaya orang yang punya hub
   // tujuan tetap bisa melihat katalog lengkap kalau memang perlu.
@@ -239,6 +256,14 @@
 
   function lanjut(s){
     var url = TUJUAN[String(s.hub || '').trim().toLowerCase()];
+    /* Penjaga lingkaran: tujuan yang menunjuk balik ke halaman ini
+       ditolak, berapa pun isinya. Tanpa ini, satu baris keliru di TUJUAN
+       cukup untuk membuat hub melempar ke dirinya sendiri tanpa henti,
+       dan orangnya tidak bisa keluar bahkan untuk menekan Keluar. */
+    if(url){
+      var tuju = new URL(url, location.href);
+      if(tuju.pathname.replace(/\/+$/,'') === location.pathname.replace(/\/+$/,'')) url = '';
+    }
     if(url && !TAHAN){ location.replace(url); return; }
     tampilkan(s);
   }
