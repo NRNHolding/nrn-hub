@@ -188,21 +188,32 @@
 
   // Token HANYA lewat query untuk rute baca; yang menulis selalu POST.
   // Password tidak pernah masuk URL, di jalur mana pun.
+  function tampilGagal(teks){
+    $('gagalTeks').textContent = teks;
+    document.body.className = 'gagal';
+  }
+
   fetch(AS_URL + '?action=akunSaya&sesi=' + encodeURIComponent(sesi.t))
     .then(function(r){ return r.json(); })
     .then(function(j){
       if(!j || !j.success){
         if(j && j.perluMasuk) return keGerbang(j.error);
-        $('gagalTeks').textContent = (j && j.error) || 'Gagal memuat data akun.';
-        document.body.className = 'gagal';
-        return;
+        return tampilGagal(j && j.error ? j.error : 'Gagal memuat data akun.');
       }
       DATA = j;
       pasang(j);
+    }, function(){
+      /* Bentuk .then(ok, gagal) dipakai dengan sengaja: HANYA kegagalan
+         fetch/parse yang sampai ke sini. Kalau penanganannya digabung jadi
+         satu .catch di ujung, galat di dalam pasang() ikut tertangkap dan
+         menyamar jadi "server tidak bisa dihubungi" -- pernah terjadi, dan
+         bug kodenya terbaca seperti gangguan koneksi. */
+      tampilGagal('Tidak bisa menghubungi server. Cek koneksi, lalu muat ulang.');
     })
-    .catch(function(){
-      $('gagalTeks').textContent = 'Tidak bisa menghubungi server. Cek koneksi, lalu muat ulang.';
-      document.body.className = 'gagal';
+    .catch(function(e){
+      // Sampai sini artinya pasang() yang melempar, bukan jaringannya.
+      tampilGagal('Halaman gagal menyiapkan formnya. Muat ulang halaman ini.');
+      throw e;   // biarkan tercetak di konsol supaya bisa ditelusuri
     });
 
   function pasang(j){
@@ -221,8 +232,10 @@
       // sebagai "password sekarang", dan server menolak username tanpa
       // password. Jadi field lamanya dibuang dan dua-duanya diwajibkan.
       $('judulForm').textContent = 'Buat username & password';
-      $('brsLama').remove();
-      $('fLama').removeAttribute('required');
+      // Atribut dicabut SEBELUM simpulnya dibuang: sesudah .remove(),
+      // $('fLama') mengembalikan null dan baris berikutnya melempar.
+      var lamaEl = $('fLama'); if(lamaEl) lamaEl.removeAttribute('required');
+      var brsEl  = $('brsLama'); if(brsEl) brsEl.remove();
       $('fUsn').setAttribute('required', 'required');
       $('fBaru').setAttribute('required', 'required');
       $('fUlang').setAttribute('required', 'required');
