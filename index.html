@@ -97,8 +97,10 @@
   .who .siapa b{font-weight:600}
   .who .siapa span{color:var(--muted);display:block;font-size:.76rem;margin-top:2px}
   .keluar{background:none;border:1px solid var(--border);color:var(--muted);border-radius:9px;
-          padding:8px 13px;font-size:.78rem;cursor:pointer;flex:0 0 auto}
+          padding:8px 13px;font-size:.78rem;cursor:pointer;flex:0 0 auto;
+          font-family:inherit;text-decoration:none;display:inline-flex;align-items:center}
   .keluar:hover{border-color:var(--accent);color:var(--text)}
+  .who .aksi{display:flex;gap:8px;flex:0 0 auto}
   @media (pointer: coarse){
     .keluar{min-height:44px}
   }
@@ -128,7 +130,10 @@
 <div class="wrap">
   <div class="who" id="who" hidden>
     <span class="siapa"><b id="whoNama"></b><span id="whoKet"></span></span>
-    <button class="keluar" id="whoKeluar" type="button">Keluar</button>
+    <span class="aksi">
+      <a class="keluar" href="./akun.html">Akun</a>
+      <button class="keluar" id="whoKeluar" type="button">Keluar</button>
+    </span>
   </div>
   <header>
     <h1>NRN Management Hub</h1>
