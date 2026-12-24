@@ -1,0 +1,1 @@
+[{"v": "20261224-163738", "isi": ["Hub sekarang memberitahu kalau ada versi baru, dan tombol Update app memasangnya tanpa membuat kamu login ulang."]}]
